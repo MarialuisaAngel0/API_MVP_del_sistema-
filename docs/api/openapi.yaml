@@ -1,0 +1,316 @@
+openapi: "3.0.3"
+info:
+  title: Medical Appointments API
+  description: |
+    API MVP para la gestión de citas médicas.
+    Permite crear, consultar, actualizar y cancelar citas,
+    así como listar los médicos disponibles.
+  version: "1.0.0"
+  contact:
+    name: Medical Appointments Team
+
+servers:
+  - url: http://localhost:3000
+    description: Servidor de desarrollo local
+
+tags:
+  - name: Health
+    description: Estado del servicio
+  - name: Doctors
+    description: Consulta de médicos disponibles
+  - name: Appointments
+    description: Gestión del ciclo de vida de citas médicas
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Verificar estado de la API
+      responses:
+        "200":
+          description: Servicio funcionando correctamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/doctors:
+    get:
+      tags: [Doctors]
+      summary: Listar médicos disponibles
+      parameters:
+        - in: query
+          name: specialty
+          schema:
+            type: string
+          description: Filtrar por especialidad (búsqueda parcial)
+      responses:
+        "200":
+          description: Lista de médicos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorsListResponse"
+
+  /api/doctors/{id}:
+    get:
+      tags: [Doctors]
+      summary: Obtener médico por ID
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Médico encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/appointments:
+    post:
+      tags: [Appointments]
+      summary: Crear una nueva cita médica
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppointmentRequest"
+            example:
+              patientName: "Juan García"
+              patientEmail: "juan@email.com"
+              doctorId: "doc-001"
+              date: "2025-12-15T10:00:00"
+              reason: "Dolor de cabeza recurrente y mareos"
+      responses:
+        "201":
+          description: Cita creada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+    get:
+      tags: [Appointments]
+      summary: Listar citas (con filtros opcionales)
+      parameters:
+        - in: query
+          name: patientEmail
+          schema:
+            type: string
+          description: Filtrar por email del paciente
+        - in: query
+          name: status
+          schema:
+            $ref: "#/components/schemas/AppointmentStatus"
+          description: Filtrar por estado
+        - in: query
+          name: doctorId
+          schema:
+            type: string
+          description: Filtrar por médico
+      responses:
+        "200":
+          description: Lista de citas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentsListResponse"
+
+  /api/appointments/{id}:
+    get:
+      tags: [Appointments]
+      summary: Obtener una cita por ID
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Cita encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags: [Appointments]
+      summary: Cancelar una cita
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Cita cancelada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/appointments/{id}/status:
+    patch:
+      tags: [Appointments]
+      summary: Actualizar el estado de una cita
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: "#/components/schemas/AppointmentStatus"
+            example:
+              status: "confirmed"
+      responses:
+        "200":
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    AppointmentStatus:
+      type: string
+      enum: [scheduled, confirmed, cancelled, completed]
+
+    CreateAppointmentRequest:
+      type: object
+      required: [patientName, patientEmail, doctorId, date, reason]
+      properties:
+        patientName:
+          type: string
+          minLength: 2
+          example: "Juan García"
+        patientEmail:
+          type: string
+          format: email
+          example: "juan@email.com"
+        doctorId:
+          type: string
+          example: "doc-001"
+        date:
+          type: string
+          format: date-time
+          example: "2025-12-15T10:00:00"
+        reason:
+          type: string
+          minLength: 5
+          example: "Dolor de cabeza recurrente y mareos"
+
+    Appointment:
+      type: object
+      properties:
+        id:          { type: string, format: uuid }
+        patientName: { type: string }
+        patientEmail:{ type: string }
+        doctorId:    { type: string }
+        doctorName:  { type: string }
+        specialty:   { type: string }
+        date:        { type: string, format: date-time }
+        reason:      { type: string }
+        status:      { $ref: "#/components/schemas/AppointmentStatus" }
+        createdAt:   { type: string, format: date-time }
+        updatedAt:   { type: string, format: date-time }
+
+    Doctor:
+      type: object
+      properties:
+        id:        { type: string }
+        name:      { type: string }
+        specialty: { type: string }
+        available: { type: boolean }
+
+    HealthResponse:
+      type: object
+      properties:
+        status:    { type: string, example: ok }
+        service:   { type: string }
+        version:   { type: string }
+        timestamp: { type: string, format: date-time }
+
+    AppointmentResponse:
+      type: object
+      properties:
+        status: { type: string, example: success }
+        data:   { $ref: "#/components/schemas/Appointment" }
+
+    AppointmentsListResponse:
+      type: object
+      properties:
+        status: { type: string }
+        total:  { type: integer }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Appointment" }
+
+    DoctorResponse:
+      type: object
+      properties:
+        status: { type: string }
+        data:   { $ref: "#/components/schemas/Doctor" }
+
+    DoctorsListResponse:
+      type: object
+      properties:
+        status: { type: string }
+        total:  { type: integer }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Doctor" }
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:  { type: string, example: error }
+        message: { type: string }
+        errors:
+          type: array
+          items: { type: string }
+
+  responses:
+    BadRequest:
+      description: Datos de entrada inválidos (400)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Recurso no encontrado (404)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Conflict:
+      description: Conflicto de estado o disponibilidad (409)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
